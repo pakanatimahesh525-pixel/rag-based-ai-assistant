@@ -31,6 +31,7 @@ It runs on Windows (and any OS with Python 3.11+) with Flask, SQLite, FAISS, Sen
 - Text is extracted page by page, split into overlapping chunks, embedded with a local Sentence Transformers model, and stored in a per-user FAISS index.
 - Scanned PDFs with no text layer are read with local OCR (RapidOCR + pypdfium2). Pages with fewer than `OCR_MIN_TEXT_CHARS` characters of embedded text are rendered to images and recognized page by page. OCR runs on the CPU with no external service or API key.
 - Chunks and embeddings are also saved in SQLite so a deleted or damaged index can be rebuilt.
+- Hybrid search combines vector similarity with exact keyword matching, so names, model numbers, and other exact terms match better.
 - Document AI answers only from retrieved context and lists the source document names and page numbers.
 - When the answer is not in the documents, Nira says so and does not invent facts.
 - Broad requests (summary, key points, MCQs, interview questions, study notes, compare) use chunks sampled across all of your PDFs.

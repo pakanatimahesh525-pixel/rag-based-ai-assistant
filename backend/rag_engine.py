@@ -10,6 +10,7 @@ from urllib.parse import quote, urlparse
 from flask import current_app
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
+from sqlalchemy import case, or_
 from sqlalchemy.orm import joinedload
 
 from backend.database import Document, DocumentChunk, Message, db
@@ -62,6 +63,12 @@ NO_CONTEXT_ANSWERS = {
 _BROAD_PATTERNS = [
     re.compile(r"\b(?:summar(?:ize|ise|y)|overview|tl;?dr)\b.{0,45}\b(?:all|my|the|this|these|uploaded|entire|whole)?\s*(?:documents?|pdfs?|docs?|files?|papers?|books?|sources?)\b", re.I),
     re.compile(r"^\s*(?:summar(?:ize|ise|y)|overview|tl;?dr)\b", re.I),
+    re.compile(r"\b(?:main|central|primary|overall|core|key)\s+(?:topic|theme|subject|focus|purpose)\b", re.I),
+    re.compile(
+        r"^\s*what(?:'s| is| are)?\s+(?:(?:this|the|my|the uploaded|this uploaded|these|those)\s+)?"
+        r"(?:paper|document|pdf|file|article|study|report|book|sources?)s?\s+about\b",
+        re.I,
+    ),
     re.compile(r"\b(?:chapter[- ]wise|chapter[- ]by[- ]chapter|all chapters|every chapter)\b", re.I),
     re.compile(r"\b(?:key|main)\s+(?:points|takeaways|ideas|findings)\b", re.I),
     re.compile(r"\b(?:study|revision)\s+notes?\b", re.I),
@@ -329,20 +336,92 @@ def _build_context(chunks: list[DocumentChunk], budget: int) -> tuple[str, list[
     return "\n\n".join(blocks), sources
 
 
-def _search_chunks(
-    user_id: int, query_text: str, top_k: int, candidate_k: int, threshold: float, budget: int
-) -> list[DocumentChunk]:
-    """Return up to top_k relevant chunks within the context budget."""
+_KEYWORD_STOP_WORDS = frozenset(
+    {
+        "about", "after", "all", "also", "and", "any", "are", "as", "at", "be", "by", "can",
+        "could", "did", "do", "does", "document", "documents", "file", "files", "for", "from",
+        "give", "has", "have", "how", "i", "in", "is", "it", "its", "me", "my", "of", "on",
+        "or", "our", "paper", "pdf", "pdfs", "please", "show", "tell", "text", "that", "the",
+        "their", "them", "these", "they", "this", "those", "to", "use", "used", "using", "was",
+        "we", "were", "what", "when", "where", "which", "who", "why", "will", "with", "would",
+        "you", "your",
+    }
+)
+_WORD_RE = re.compile(r"\w+", re.UNICODE)
+
+
+def _keyword_terms(query_text: str) -> list[str]:
+    terms: list[str] = []
+    for word in _WORD_RE.findall((query_text or "").lower()):
+        if len(word) < 3 or word in _KEYWORD_STOP_WORDS or word in terms:
+            continue
+        terms.append(word)
+        if len(terms) >= 8:
+            break
+    return terms
+
+
+def _keyword_results(user_id: int, query_text: str, limit: int) -> list[tuple[DocumentChunk, float]]:
+    """Find chunks that contain the exact query terms, ranked by matched term count."""
+    terms = _keyword_terms(query_text)
+    if not terms:
+        return []
+    matches = [DocumentChunk.content.icontains(term, autoescape=True) for term in terms]
+    match_count = sum((case((match, 1), else_=0) for match in matches), 0)
+    statement = (
+        db.select(DocumentChunk, match_count.label("matches"))
+        .options(joinedload(DocumentChunk.document))
+        .join(Document, DocumentChunk.document_id == Document.id)
+        .where(
+            Document.user_id == user_id,
+            Document.status == Document.STATUS_COMPLETED,
+            or_(*matches),
+        )
+        .order_by(match_count.desc(), DocumentChunk.id.asc())
+        .limit(limit)
+    )
+    rows = db.session.execute(statement).all()
+    return [(row[0], float(row[1]) / len(terms)) for row in rows]
+
+
+def _vector_results(
+    user_id: int, query_text: str, candidate_k: int, threshold: float
+) -> list[tuple[DocumentChunk, float]]:
     query_vector = get_embedding_service().embed_query(query_text)
     results = get_vector_store().search(user_id, query_vector, candidate_k)
-    relevant = [
+    return [
         (chunk, score)
         for chunk, score in results
         if score >= threshold and chunk.document.user_id == user_id
     ]
+
+
+def _fuse_results(
+    *rankings: list[tuple[DocumentChunk, float]],
+) -> list[tuple[DocumentChunk, float]]:
+    """Combine ranked lists with reciprocal rank fusion."""
+    fused: dict[int, tuple[DocumentChunk, float]] = {}
+    for ranking in rankings:
+        for rank, (chunk, _score) in enumerate(ranking, start=1):
+            contribution = 1.0 / (60 + rank)
+            existing = fused.get(chunk.id)
+            if existing is None:
+                fused[chunk.id] = (chunk, contribution)
+            else:
+                fused[chunk.id] = (existing[0], existing[1] + contribution)
+    return sorted(fused.values(), key=lambda item: item[1], reverse=True)
+
+
+def _search_chunks(
+    user_id: int, query_text: str, top_k: int, candidate_k: int, threshold: float, budget: int
+) -> list[DocumentChunk]:
+    """Return up to top_k relevant chunks using vector and keyword search."""
+    vector_results = _vector_results(user_id, query_text, candidate_k, threshold)
+    keyword_results = _keyword_results(user_id, query_text, candidate_k)
+    ranked = _fuse_results(vector_results, keyword_results)
     chosen: list[DocumentChunk] = []
     used_chars = 0
-    for chunk, _score in relevant:
+    for chunk, _score in ranked:
         if len(chosen) >= top_k:
             break
         if chosen and used_chars + len(chunk.content) > budget:

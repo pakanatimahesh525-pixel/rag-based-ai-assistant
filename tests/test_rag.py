@@ -51,7 +51,7 @@ def test_follow_up_rewrite_only_applies_to_short_or_referring_questions():
 
 
 def test_follow_up_rewrite_falls_back_to_the_raw_question(
-    app, client, register_user, csrf, upload_pdf, helios_pdf
+    app, client, register_user, csrf, upload_pdf, helios_pdf, monkeypatch
 ):
     account = register_user(client)
     token = csrf(client)
@@ -75,14 +75,22 @@ def test_follow_up_rewrite_falls_back_to_the_raw_question(
                 status="complete",
             ),
         ]
-        # A short question is rewritten with the earlier (unrelated) chat. That
-        # pure rewrite finds nothing, so the raw question must be searched too.
+        # When the rewritten query finds nothing, the raw question is searched too.
         raw = "When did Helios launch and why?"
         rewritten = rag_engine.build_retrieval_query(raw, history)
         assert rewritten != raw and "reverse a list" in rewritten
-        assert rag_engine._search_chunks(user.id, rewritten, 6, 14, 0.28, 6000) == []
+        calls = []
+        real_search = rag_engine._search_chunks
 
+        def fake_search(user_id, query_text, *args):
+            calls.append(query_text)
+            if len(calls) == 1:
+                return []
+            return real_search(user_id, query_text, *args)
+
+        monkeypatch.setattr(rag_engine, "_search_chunks", fake_search)
         context = rag_engine.prepare_document_context(user.id, raw, history)
+        assert calls == [rewritten, raw]
         assert context.reason is None
         assert "Arden" in context.context
         assert any(source["document_name"] == "helios_manual.pdf" for source in context.sources)
@@ -150,6 +158,12 @@ def test_pdf_upload_embeddings_faiss_and_retrieval(app, client, register_user, c
         assert "Arden" in broad.context
         assert "SaltCore" in broad.context
 
+        topic = rag_engine.prepare_document_context(user.id, "What is the main topic of this paper?", [])
+        assert topic.reason is None
+        assert {1, 2}.issubset({source["page"] for source in topic.sources})
+        assert "Arden" in topic.context
+        assert rag_engine.is_broad_query("What is this document about?")
+
         history = [
             SimpleNamespace(
                 role="user",
@@ -174,6 +188,31 @@ def test_pdf_upload_embeddings_faiss_and_retrieval(app, client, register_user, c
     assert file_response.mimetype == "application/pdf"
     assert file_response.data[:5] == b"%PDF-"
     assert client.get("/api/documents/999999/file").status_code == 404
+
+
+def test_hybrid_search_keeps_keyword_matches_when_vector_search_is_empty(
+    app, client, register_user, csrf, upload_pdf, helios_pdf, monkeypatch
+):
+    account = register_user(client)
+    token = csrf(client)
+    document = _upload_and_wait(client, upload_pdf, helios_pdf, "helios_manual.pdf", token)
+    assert document["status"] == "completed"
+
+    class NoVectorHits:
+        def search(self, user_id, query_vector, top_k):
+            return []
+
+    with app.app_context():
+        user = User.query.filter_by(username=account["username"]).one()
+        assert rag_engine._keyword_results(user.id, "SaltCore", 5)
+        monkeypatch.setattr(rag_engine, "get_vector_store", lambda: NoVectorHits())
+        chosen = rag_engine._search_chunks(user.id, "SaltCore", 6, 14, 0.28, 6000)
+        assert chosen
+        assert any("SaltCore" in chunk.content for chunk in chosen)
+        unrelated = rag_engine._search_chunks(
+            user.id, "Who won the 1998 FIFA World Cup final?", 6, 14, 0.28, 6000
+        )
+        assert unrelated == []
 
 
 def test_retry_document_validation_ownership_and_missing_file(app, client, register_user, csrf, upload_pdf, helios_pdf):
