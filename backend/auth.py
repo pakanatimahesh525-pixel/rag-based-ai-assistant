@@ -115,12 +115,12 @@ def register():
     if request.method == "POST":
         if not validate_csrf():
             flash("Your form expired. Please try again.", "error")
-            return render_template("register.html", form={}, next_target=next_target), 400
+            return render_template("login.html", mode="signup", form={}, next_target=next_target), 400
 
         username = _form_value("username").lower()
         email = _form_value("email").lower()
         password = request.form.get("password") or ""
-        confirm = request.form.get("confirm_password") or ""
+        confirm = request.form.get("confirm_password")
         form = {"username": username, "email": email}
 
         error = None
@@ -132,7 +132,7 @@ def register():
             error = "Password must be at least 8 characters long."
         elif len(password) > MAX_PASSWORD_CHARS:
             error = f"Password must be {MAX_PASSWORD_CHARS} characters or fewer."
-        elif password != confirm:
+        elif confirm is not None and password != confirm:
             error = "The passwords do not match."
 
         if error is None:
@@ -155,9 +155,9 @@ def register():
                     return redirect(_safe_next(next_target) or url_for("auth.dashboard"))
 
         flash(error, "error")
-        return render_template("register.html", form=form, next_target=next_target)
+        return render_template("login.html", mode="signup", form=form, next_target=next_target)
 
-    return render_template("register.html", form={}, next_target=next_target)
+    return render_template("login.html", mode="signup", form={}, next_target=next_target)
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])
@@ -170,7 +170,7 @@ def login():
     if request.method == "POST":
         if not validate_csrf():
             flash("Your form expired. Please try again.", "error")
-            return render_template("login.html", form={}, next_target=next_target), 400
+            return render_template("login.html", mode="signin", form={}, next_target=next_target), 400
 
         identifier = _form_value("identifier").lower()
         password = request.form.get("password") or ""
@@ -179,7 +179,7 @@ def login():
 
         if len(password) > MAX_PASSWORD_CHARS:
             flash("The username/email or password is incorrect.", "error")
-            return render_template("login.html", form=form, next_target=next_target)
+            return render_template("login.html", mode="signin", form=form, next_target=next_target)
 
         user = None
         if identifier:
@@ -195,7 +195,7 @@ def login():
 
         if not password_ok:
             flash("The username/email or password is incorrect.", "error")
-            return render_template("login.html", form=form, next_target=next_target)
+            return render_template("login.html", mode="signin", form=form, next_target=next_target)
 
         # Start a fresh session after sign-in to prevent session fixation.
         session.clear()
@@ -203,7 +203,7 @@ def login():
         session.permanent = True
         return redirect(_safe_next(next_target) or url_for("auth.dashboard"))
 
-    return render_template("login.html", form={}, next_target=next_target)
+    return render_template("login.html", mode="signin", form={}, next_target=next_target)
 
 
 @auth_bp.route("/logout", methods=["POST"])

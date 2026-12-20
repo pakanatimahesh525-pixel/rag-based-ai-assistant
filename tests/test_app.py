@@ -32,7 +32,34 @@ def test_anonymous_redirects_and_api_401(client):
 
     page = client.get("/login")
     assert page.status_code == 200
-    assert "Sign in to Nira" in page.get_data(as_text=True)
+    html = page.get_data(as_text=True)
+    assert "Sign In" in html
+    assert "Create Account" in html
+    assert 'name="identifier"' in html
+    assert 'name="csrf_token"' in html
+    assert 'action="/register"' in html
+    assert "\"signupPane\" inert" in html
+
+
+def test_register_page_uses_combined_login_page_and_allows_sign_up_without_confirm(app, client):
+    page = client.get("/register")
+    assert page.status_code == 200
+    html = page.get_data(as_text=True)
+    assert 'data-mode="signup"' in html
+    assert 'name="username"' in html
+    token = _csrf_from_html(html)
+    response = client.post(
+        "/register",
+        data={
+            "csrf_token": token,
+            "username": "no_confirm_user",
+            "email": "no_confirm@example.com",
+            "password": "StrongPass123!",
+        },
+    )
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/dashboard")
+    assert client.get("/chat").status_code == 200
 
 
 def test_register_login_logout_flow_and_open_redirect(app, client):
@@ -116,6 +143,7 @@ def test_register_login_logout_flow_and_open_redirect(app, client):
     )
     assert bad.status_code == 200
     assert "incorrect" in bad.get_data(as_text=True).lower()
+    assert 'value="alice@example.com"' in bad.get_data(as_text=True)
 
     good = client.post(
         "/login",

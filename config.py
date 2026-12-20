@@ -33,11 +33,19 @@ def _env_float(name: str, default: float) -> float:
         return default
 
 
+def _data_dir() -> Path:
+    raw = (os.getenv("DATA_DIR") or "").strip()
+    return Path(raw).expanduser().resolve() if raw else BASE_DIR
+
+
+DATA_DIR = _data_dir()
+
+
 def _default_database_uri() -> str:
     custom = (os.getenv("DATABASE_URL") or "").strip()
     if custom:
         return custom
-    db_path = (BASE_DIR / "instance" / "database.db").as_posix()
+    db_path = (DATA_DIR / "instance" / "database.db").as_posix()
     return f"sqlite:///{db_path}"
 
 
@@ -51,6 +59,7 @@ class Config:
     HOST = os.getenv("HOST", "127.0.0.1")
     PORT = _env_int("PORT", 5000)
     TESTING = False
+    TRUST_PROXY = _env_bool("TRUST_PROXY", False)
 
     # Sessions and cookies
     SESSION_COOKIE_HTTPONLY = True
@@ -66,11 +75,12 @@ class Config:
     SQLALCHEMY_DATABASE_URI = _default_database_uri()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
-    # Paths
+    # Paths (DATA_DIR lets a host mount a persistent disk, for example /var/data)
     BASE_DIR = BASE_DIR
-    INSTANCE_DIR = BASE_DIR / "instance"
-    UPLOAD_FOLDER = BASE_DIR / "uploads"
-    VECTOR_STORE_DIR = BASE_DIR / "vector_store"
+    DATA_DIR = DATA_DIR
+    INSTANCE_DIR = DATA_DIR / "instance"
+    UPLOAD_FOLDER = DATA_DIR / "uploads"
+    VECTOR_STORE_DIR = DATA_DIR / "vector_store"
 
     # LLM provider (OpenAI-compatible Chat Completions API)
     LLM_API_KEY = (os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY") or "").strip()

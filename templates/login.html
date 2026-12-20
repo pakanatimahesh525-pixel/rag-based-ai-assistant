@@ -1,81 +1,1236 @@
-{% extends "base.html" %}
-{% block title %}Sign in · Nira AI Assistant{% endblock %}
-{% block body_class %}auth-body{% endblock %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token() }}" />
+  <title>Sign In &amp; Sign Up</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      /* Surfaces (100% Solid Matte Warm Off-White) */
+      --bg-canvas: #FAF8F5;
+      --surface-card: #FFFFFF;
+      --surface-input: #F8F7FA;
+      --surface-subtle: #F3F0F8;
+      --border-card: #E4DFEC;
+      --border-input: #DFDAE8;
+      --border-input-hover: #C5BDD4;
 
-{% block content %}
-<div class="auth-shell">
-  <section class="auth-hero" aria-label="About Nira">
-    <div class="auth-hero-inner">
-      <a class="brand brand-on-dark" href="{{ url_for('auth.index') }}">
-        <img class="brand-logo" src="{{ url_for('static', filename='favicon.svg') }}" alt="">
-        <span class="brand-name">Nira</span>
-      </a>
-      <div class="auth-hero-copy">
-        <span class="hero-chip"><i class="bi bi-stars"></i> RAG-powered document intelligence</span>
-        <h2>Think clearly.<br>Read deeply.</h2>
-        <p>One calm workspace for everyday questions and the PDFs that matter to your work.</p>
-        <ul class="hero-points">
-          <li><span><i class="bi bi-file-earmark-text"></i></span><div><strong>Ask your documents</strong><small>Grounded answers with file names and page citations.</small></div></li>
-          <li><span><i class="bi bi-lightning-charge"></i></span><div><strong>Watch answers take shape</strong><small>Streaming replies, clean Markdown, and highlighted code.</small></div></li>
-          <li><span><i class="bi bi-shield-lock"></i></span><div><strong>Your workspace stays yours</strong><small>Every chat, PDF, and search index is isolated per account.</small></div></li>
-        </ul>
-      </div>
-      <p class="auth-hero-foot">Private by design · Built with Flask, LangChain, and FAISS</p>
-    </div>
-    <div class="hero-orb hero-orb-one"></div>
-    <div class="hero-orb hero-orb-two"></div>
-  </section>
+      /* Ink */
+      --ink-primary: #141218;
+      --ink-secondary: #4C4757;
+      --ink-muted: #6E687A;
 
-  <section class="auth-panel">
-    <div class="auth-panel-top">
-      <a class="brand auth-mobile-brand" href="{{ url_for('auth.index') }}">
-        <img class="brand-logo" src="{{ url_for('static', filename='favicon.svg') }}" alt="">
-        <span class="brand-name">Nira</span>
-      </a>
-      <button type="button" class="icon-btn" data-theme-toggle title="Toggle light or dark theme" aria-label="Toggle light or dark theme">
-        <i class="bi bi-sun-fill theme-icon-light"></i><i class="bi bi-moon-stars-fill theme-icon-dark"></i>
-      </button>
-    </div>
+      /* Unified Matte Plum Brand Identity (Zero Green, Zero Neon) */
+      --plum: #6A528F;
+      --plum-hover: #584279;
+      --plum-deep: #483566;
+      --plum-tint: #F3EFF8;
 
-    <div class="auth-card">
-      <span class="eyebrow">Welcome back</span>
-      <h1>Sign in to Nira</h1>
-      <p class="auth-lead">Continue your conversations and pick up where you left off.</p>
+      /* Semantic Status (Missing-Field Crimson Reserved Strictly for Errors) */
+      --status-error-border: #DC2626;
+      --status-error-text: #B91C1C;
+      --status-error-bg: #FEF2F2;
 
-      {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-          <div class="auth-alerts" role="alert">
-            {% for category, message in messages %}
-              <div class="alert alert-{{ 'danger' if category == 'error' else ('success' if category == 'success' else 'info') }} py-2 px-3 mb-2" role="alert">{{ message }}</div>
-            {% endfor %}
+      /* Typography */
+      --font-display: 'Bricolage Grotesque', 'Archivo', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-sans: 'Archivo', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+      /* Motion (Compositor-Only 120fps Curve) */
+      --ease-sweep: cubic-bezier(0.65, 0, 0.35, 1);
+      --ease-reveal: cubic-bezier(0.22, 1, 0.36, 1);
+      --dur-sweep: 580ms;
+      --stagger-step: 32ms;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    ::selection {
+      background: var(--plum-tint);
+      color: var(--plum);
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      color: var(--ink-primary);
+      background-color: var(--bg-canvas);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      display: grid;
+      place-items: center;
+      min-height: 100dvh;
+      padding: 24px 16px;
+    }
+
+    .stage {
+      width: 100%;
+      max-width: 920px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .portal-card {
+      position: relative;
+      width: 100%;
+      min-height: 604px;
+      background-color: var(--surface-card);
+      border: 1px solid var(--border-card);
+      border-radius: 18px;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      box-shadow: 0 24px 48px -24px rgba(40, 26, 62, 0.16);
+    }
+
+    /* ============================================================
+       FORM PANES (Optically Centered Within Visible White Area)
+       ============================================================ */
+    .form-pane {
+      position: relative;
+      z-index: 2;
+      grid-row: 1;
+      padding: 36px 40px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      background-color: var(--surface-card);
+    }
+
+    .form-pane--signin {
+      grid-column: 1;
+      padding: 36px 26px 36px 52px;
+    }
+
+    .form-pane--signup {
+      grid-column: 2;
+      padding: 36px 54px 36px 18px;
+    }
+
+    /* Inactive pane stays in layout grid but invisible and inert */
+    .portal-card[data-mode="signin"] .form-pane--signup,
+    .portal-card[data-mode="signup"] .form-pane--signin {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* 120fps Compositor-Only Reveal (transform + opacity ONLY, zero blur) */
+    [data-reveal] {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+      transition:
+        opacity 260ms var(--ease-reveal),
+        transform 320ms var(--ease-reveal);
+      transition-delay: calc(var(--i, 0) * var(--stagger-step));
+    }
+
+    /* Outgoing form clears cleanly ahead of sweep */
+    .form-pane.is-leaving [data-reveal] {
+      opacity: 0;
+      transition:
+        opacity 140ms ease,
+        transform 180ms ease;
+      transition-delay: 0ms;
+    }
+
+    .form-pane--signin.is-leaving [data-reveal] {
+      transform: translate3d(-12px, 0, 0);
+    }
+
+    .form-pane--signup.is-leaving [data-reveal] {
+      transform: translate3d(12px, 0, 0);
+    }
+
+    /* Incoming form initial pre-reveal pose while 100% covered */
+    .form-pane.is-staging [data-reveal] {
+      opacity: 0;
+      transition: none;
+    }
+
+    .form-pane--signup.is-staging [data-reveal] {
+      transform: translate3d(16px, 0, 0);
+    }
+
+    .form-pane--signin.is-staging [data-reveal] {
+      transform: translate3d(-16px, 0, 0);
+    }
+
+    /* Typography */
+    .form-title {
+      margin: 0 0 6px;
+      font-family: var(--font-display);
+      font-size: 1.95rem;
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      color: var(--ink-primary);
+    }
+
+    .form-subtitle {
+      margin: 0 0 22px;
+      font-size: 0.9375rem;
+      font-weight: 400;
+      line-height: 1.5;
+      color: var(--ink-secondary);
+    }
+
+    /* Form Controls */
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    label {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      line-height: 1.3;
+      letter-spacing: 0.01em;
+      color: var(--ink-primary);
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-icon {
+      position: absolute;
+      left: 13px;
+      width: 17px;
+      height: 17px;
+      color: var(--ink-muted);
+      pointer-events: none;
+      transition: color 150ms ease;
+    }
+
+    input[type="text"],
+    input[type="email"],
+    input[type="password"] {
+      width: 100%;
+      height: 44px;
+      padding: 0 14px 0 40px;
+      font-family: var(--font-sans);
+      font-size: 1rem;
+      font-weight: 500;
+      color: var(--ink-primary);
+      background-color: var(--surface-input);
+      border: 1px solid var(--border-input);
+      border-radius: 10px;
+      caret-color: var(--plum);
+      transition:
+        border-color 150ms ease,
+        background-color 150ms ease,
+        box-shadow 150ms ease;
+    }
+
+    input.has-toggle {
+      padding-right: 44px;
+    }
+
+    input::placeholder {
+      color: var(--ink-muted);
+      font-weight: 400;
+    }
+
+    input:hover:not(:disabled):not([aria-invalid="true"]) {
+      border-color: var(--border-input-hover);
+      background-color: var(--surface-subtle);
+    }
+
+    input:focus {
+      outline: none;
+      background-color: var(--surface-card);
+      border-color: var(--plum);
+      box-shadow: 0 0 0 3px rgba(106, 82, 143, 0.15);
+    }
+
+    .input-wrap:focus-within .input-icon {
+      color: var(--plum);
+    }
+
+    /* Missing / Invalid State — Unmistakable Crimson vs Cobalt Brand */
+    input[aria-invalid="true"] {
+      border-color: var(--status-error-border);
+      background-color: var(--status-error-bg);
+      caret-color: var(--status-error-border);
+    }
+
+    input[aria-invalid="true"]:focus {
+      border-color: var(--status-error-border);
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
+    }
+
+    .input-wrap:has(input[aria-invalid="true"]) .input-icon {
+      color: var(--status-error-text);
+    }
+
+    .toggle-pw {
+      position: absolute;
+      right: 6px;
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+
+    .toggle-pw:hover {
+      background-color: var(--surface-subtle);
+      color: var(--ink-primary);
+    }
+
+    .toggle-pw:focus-visible {
+      outline: 2px solid var(--plum);
+      outline-offset: 2px;
+    }
+
+    .toggle-pw .is-hidden {
+      display: none;
+    }
+
+    /* Reserved height slot prevents layout shift on error */
+    .field-error {
+      min-height: 18px;
+      font-size: 0.78125rem;
+      font-weight: 600;
+      line-height: 1.3;
+      color: var(--status-error-text);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      opacity: 0;
+      transition: opacity 150ms ease;
+      pointer-events: none;
+    }
+
+    .field-error svg {
+      flex-shrink: 0;
+      display: none;
+    }
+
+    .field-error.is-visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .field-error.is-visible svg {
+      display: block;
+    }
+
+    .text-link {
+      background: none;
+      border: 0;
+      padding: 2px 5px;
+      margin: -2px -5px;
+      border-radius: 6px;
+      font-family: var(--font-sans);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--plum);
+      cursor: pointer;
+      text-decoration: none;
+      transition: color 150ms ease, background-color 150ms ease;
+    }
+
+    .text-link:hover {
+      color: var(--plum-hover);
+      background-color: var(--plum-tint);
+    }
+
+    .text-link:focus-visible {
+      outline: 2px solid var(--plum);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      margin-top: 6px;
+      height: 46px;
+      padding: 0 22px;
+      border: 0;
+      border-radius: 10px;
+      background-color: var(--plum);
+      color: #FFFFFF;
+      font-family: var(--font-sans);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 2px 0 rgba(40, 26, 62, 0.28);
+      transition:
+        background-color 160ms ease,
+        transform 150ms var(--ease-reveal),
+        box-shadow 150ms ease;
+    }
+
+    .btn-primary svg {
+      transition: transform 200ms var(--ease-reveal);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--plum-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px -2px rgba(72, 53, 102, 0.34);
+    }
+
+    .btn-primary:hover svg {
+      transform: translateX(3px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px) scale(0.985);
+      box-shadow: 0 1px 0 rgba(40, 26, 62, 0.24);
+    }
+
+    .btn-primary:focus-visible {
+      outline: 2px solid var(--plum);
+      outline-offset: 3px;
+    }
+
+    /* Social / Quick Auth Row */
+    .oauth-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 12px 0 10px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .oauth-divider::before,
+    .oauth-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background-color: var(--border-card);
+    }
+
+    .oauth-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-oauth {
+      height: 40px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-card);
+      background-color: var(--surface-card);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 0.84375rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition:
+        background-color 150ms ease,
+        border-color 150ms ease,
+        transform 120ms ease;
+    }
+
+    .btn-oauth:hover {
+      background-color: var(--surface-input);
+      border-color: var(--border-input-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-oauth:active {
+      transform: scale(0.985);
+    }
+
+    .btn-oauth:focus-visible {
+      outline: 2px solid var(--plum);
+      outline-offset: 2px;
+    }
+
+    .form-footer {
+      margin: 12px 0 0;
+      font-size: 0.875rem;
+      color: var(--ink-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Status Banner (Crimson Error / Plum Confirmed — Zero Green) */
+    /* Collapsed when idle so forms sit vertically dead-center */
+    .status-banner {
+      display: none;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      line-height: 1.35;
+      margin-top: 10px;
+      border: 1px solid transparent;
+    }
+
+    .status-banner.is-visible {
+      display: flex;
+    }
+
+    .status-banner--confirmed {
+      background-color: var(--plum-tint);
+      color: var(--plum);
+      border-color: rgba(106, 82, 143, 0.3);
+    }
+
+    .status-banner--error {
+      background-color: var(--status-error-bg);
+      color: var(--status-error-text);
+      border-color: rgba(220, 38, 38, 0.35);
+    }
+
+    .status-banner svg {
+      flex-shrink: 0;
+    }
+
+    /* ============================================================
+       UNIFIED MATTE PLUM DIAGONAL SWEEP CURTAIN
+       #6A528F across both Sign In & Sign Up — 100% Opaque
+       ============================================================ */
+    .curtain-bg {
+      position: absolute;
+      top: -2px;
+      bottom: -2px;
+      left: 0;
+      width: 200%;
+      z-index: 6;
+      pointer-events: none;
+      transform-origin: 0 0;
+      background: linear-gradient(150deg, #775E9F 0%, var(--plum) 46%, #543F78 100%);
+      box-shadow:
+        inset 1px 0 0 rgba(255, 255, 255, 0.16),
+        inset -1px 0 0 rgba(255, 255, 255, 0.16),
+        -14px 0 32px rgba(40, 26, 62, 0.16),
+        14px 0 32px rgba(40, 26, 62, 0.16);
+      will-change: transform;
+      /* Resting Sign In position: 24.5% of 200% = 49% of card width, "\" slant */
+      transform: translate3d(24.5%, 0, 0) skewX(9deg);
+      transition: transform var(--dur-sweep) var(--ease-sweep);
+    }
+
+    /* Subtle tonal architectural linework on curtain */
+    .curtain-bg::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: repeating-linear-gradient(
+        0deg,
+        rgba(255, 255, 255, 0.045) 0px,
+        rgba(255, 255, 255, 0.045) 1px,
+        transparent 1px,
+        transparent 44px
+      );
+      pointer-events: none;
+    }
+
+    /* Resting Sign Up position: -81% of 200% = -162% (+200% = 38% top -> ~48% bottom) */
+    .portal-card[data-curtain="signup"] .curtain-bg {
+      transform: translate3d(-81%, 0, 0) skewX(9deg);
+    }
+
+    /* Mobile-only vertical GPU wipe layer (inactive on desktop) */
+    .curtain-mobile-wipe {
+      display: none;
+    }
+
+    /* Curtain Copy Panels (Editorial Top-to-Bottom Composition) */
+    .curtain-panel {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 44%;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      color: #FFFFFF;
+      transition:
+        opacity 260ms ease,
+        transform 320ms var(--ease-reveal);
+    }
+
+    .curtain-panel--signin {
+      right: 0;
+      padding: 40px 40px 38px 62px;
+    }
+
+    .curtain-panel--signup {
+      left: 0;
+      padding: 40px 58px 38px 44px;
+    }
+
+    .curtain-top {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background-color: rgba(255, 255, 255, 0.08);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #F3EFF8;
+    }
+
+    .curtain-main {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .curtain-foot {
+      width: 100%;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.78125rem;
+      font-weight: 500;
+      color: rgba(243, 239, 248, 0.86);
+    }
+
+    .curtain-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background-color: rgba(255, 255, 255, 0.45);
+    }
+
+    .portal-card[data-mode="signin"] .curtain-panel--signup,
+    .portal-card[data-mode="signup"] .curtain-panel--signin {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .curtain-panel.is-leaving {
+      opacity: 0;
+      transform: translate3d(0, 8px, 0);
+      transition:
+        opacity 150ms ease,
+        transform 150ms ease;
+    }
+
+    .curtain-panel.is-staging {
+      opacity: 0;
+      transform: translate3d(0, 10px, 0);
+      transition: none;
+    }
+
+    .curtain-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.95rem, 2.8vw, 2.45rem);
+      font-weight: 700;
+      line-height: 1.04;
+      letter-spacing: -0.035em;
+      color: #FFFFFF;
+    }
+
+    .curtain-copy {
+      margin: 0;
+      font-size: 0.9375rem;
+      font-weight: 400;
+      line-height: 1.55;
+      color: #F3EFF8;
+      max-width: 26ch;
+    }
+
+    .btn-curtain {
+      margin-top: 6px;
+      height: 44px;
+      padding: 0 22px;
+      border-radius: 10px;
+      border: 0;
+      background-color: #FFFFFF;
+      color: var(--plum);
+      font-family: var(--font-sans);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 2px 0 rgba(40, 26, 62, 0.22);
+      transition:
+        background-color 160ms ease,
+        color 160ms ease,
+        transform 150ms var(--ease-reveal),
+        box-shadow 150ms ease;
+    }
+
+    .btn-curtain svg {
+      transition: transform 200ms var(--ease-reveal);
+    }
+
+    .btn-curtain:hover {
+      background-color: var(--plum-tint);
+      color: var(--plum-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px -2px rgba(20, 12, 34, 0.28);
+    }
+
+    .curtain-panel--signin .btn-curtain:hover svg {
+      transform: translateX(3px);
+    }
+
+    .curtain-panel--signup .btn-curtain:hover svg {
+      transform: translateX(-3px);
+    }
+
+    .btn-curtain:active {
+      transform: translateY(1px) scale(0.985);
+      box-shadow: 0 1px 0 rgba(40, 26, 62, 0.2);
+    }
+
+    .btn-curtain:focus-visible {
+      outline: 2px solid #FFFFFF;
+      outline-offset: 3px;
+    }
+
+    /* ============================================================
+       TABLET REFINEMENT (768px - 860px)
+       ============================================================ */
+    @media (min-width: 768px) and (max-width: 860px) {
+      .form-pane--signin {
+        padding: 36px 36px 36px 32px;
+      }
+      .form-pane--signup {
+        padding: 36px 32px 36px 36px;
+      }
+      .curtain-panel--signin {
+        padding: 36px 28px 36px 14px;
+      }
+      .curtain-panel--signup {
+        padding: 36px 14px 36px 28px;
+      }
+    }
+
+    @media (max-height: 700px) {
+      body {
+        align-content: start;
+      }
+    }
+
+    /* ============================================================
+       MOBILE STACKED LAYOUT (< 768px) — ZERO ROW COLLAPSE
+       ============================================================ */
+    @media (max-width: 767px) {
+      body {
+        align-content: start;
+      }
+
+      .portal-card {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+        min-height: 0;
+      }
+
+      /* Disable horizontal desktop skew sheet on stacked mobile */
+      .curtain-bg {
+        display: none;
+      }
+
+      /* Dedicated GPU vertical overlay wipe (no position/height collapse) */
+      .curtain-mobile-wipe {
+        display: block;
+        position: absolute;
+        inset: 0;
+        z-index: 20;
+        pointer-events: none;
+        background-color: var(--plum);
+        transform: translate3d(0, -104%, 0);
+        will-change: transform;
+      }
+
+      /* Mobile curtain panels occupy Grid Row 1 consistently without collapsing */
+      .curtain-panel {
+        position: relative;
+        grid-column: 1;
+        grid-row: 1;
+        width: 100%;
+        gap: 10px;
+        padding: 24px 20px 26px;
+      }
+
+      .curtain-panel--signin,
+      .curtain-panel--signup {
+        left: auto;
+        right: auto;
+        padding: 24px 20px 26px;
+        background: linear-gradient(150deg, #775E9F 0%, var(--plum) 46%, #543F78 100%);
+      }
+
+      .curtain-copy {
+        max-width: none;
+      }
+
+      .curtain-foot {
+        display: none;
+      }
+
+      .form-pane {
+        grid-column: 1;
+        grid-row: 2;
+        padding: 22px 20px 22px;
+      }
+
+      .form-pane--signin,
+      .form-pane--signup {
+        grid-column: 1;
+        grid-row: 2;
+        padding: 22px 20px 22px;
+      }
+    }
+
+    /* ============================================================
+       REDUCED MOTION FALLBACK (Comprehensive Instant Transition)
+       ============================================================ */
+    @media (prefers-reduced-motion: reduce) {
+      .curtain-bg,
+      .curtain-panel,
+      [data-reveal],
+      .btn-primary,
+      .btn-primary svg,
+      .btn-curtain,
+      .btn-curtain svg,
+      .btn-oauth,
+      input,
+      .toggle-pw,
+      .text-link {
+        transition-duration: 0.01ms !important;
+        transition-delay: 0ms !important;
+      }
+
+      [data-reveal],
+      .form-pane.is-leaving [data-reveal],
+      .form-pane.is-staging [data-reveal],
+      .curtain-panel.is-leaving,
+      .curtain-panel.is-staging,
+      .btn-primary:hover,
+      .btn-primary:active,
+      .btn-primary:hover svg,
+      .btn-curtain:hover,
+      .btn-curtain:active,
+      .btn-curtain:hover svg,
+      .btn-oauth:hover,
+      .btn-oauth:active {
+        transform: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  {% set mode = mode|default('signin') %}
+  {% set messages = get_flashed_messages(with_categories=true) %}
+  <main class="stage">
+    <section
+      class="portal-card"
+      id="portalCard"
+      data-mode="{{ mode }}"
+      data-curtain="{{ mode }}"
+      aria-label="Sign in and sign up portal"
+    >
+      <!-- SIGN IN FORM (Left Pane) -->
+      <div class="form-pane form-pane--signin" id="signinPane"{% if mode != 'signin' %} inert{% endif %}>
+        <h1 class="form-title" style="--i: 0" data-reveal>Sign In</h1>
+        <p class="form-subtitle" style="--i: 1" data-reveal>
+          Enter your account details to continue.
+        </p>
+
+        <form class="auth-form" id="signinForm" method="post" action="{{ url_for('auth.login') }}" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          {% if next_target %}<input type="hidden" name="next" value="{{ next_target }}" />{% endif %}
+          <div class="field" style="--i: 2" data-reveal>
+            <label for="signin-username">Username or Email</label>
+            <div class="input-wrap">
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+              <input
+                id="signin-username"
+                name="identifier"
+                type="text"
+                value="{{ form.get('identifier', '') if form else '' }}"
+                autocomplete="username"
+                placeholder="alex.rivera"
+                required
+                aria-describedby="signin-username-error"
+              />
+            </div>
+            <div class="field-error" id="signin-username-error" role="alert">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+              <span></span>
+            </div>
           </div>
-        {% endif %}
-      {% endwith %}
 
-      <form method="post" action="{{ url_for('auth.login') }}" class="auth-form" novalidate>
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        {% if next_target %}<input type="hidden" name="next" value="{{ next_target }}">{% endif %}
-        <div class="form-field">
-          <label for="identifier">Email or username</label>
-          <input class="form-control" id="identifier" name="identifier" type="text" value="{{ form.identifier|default('') }}" autocomplete="username" placeholder="you@example.com" required autofocus>
+          <div class="field" style="--i: 3" data-reveal>
+            <div class="field-header">
+              <label for="signin-password">Password</label>
+              <button type="button" class="text-link" id="forgotBtn">Forgot password?</button>
+            </div>
+            <div class="input-wrap">
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+              <input
+                id="signin-password"
+                name="password"
+                type="password"
+                class="has-toggle"
+                autocomplete="current-password"
+                placeholder="Enter your password"
+                required
+                aria-describedby="signin-password-error"
+              />
+              <button
+                type="button"
+                class="toggle-pw"
+                data-toggle-target="signin-password"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                <svg class="icon-eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <svg class="icon-eye-closed is-hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                  <line x1="1" y1="1" x2="23" y2="23"></line>
+                </svg>
+              </button>
+            </div>
+            <div class="field-error" id="signin-password-error" role="alert">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+              <span></span>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary" style="--i: 4" data-reveal>
+            <span>Sign In</span>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+
+          <div class="oauth-divider" style="--i: 5" data-reveal>or continue with</div>
+          <div class="oauth-row" style="--i: 5" data-reveal>
+            <button type="button" class="btn-oauth" data-oauth="Google" data-target="signin">
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z"/>
+                <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1C3.3 21.4 7.3 24 12 24z"/>
+                <path fill="#FBBC05" d="M5.3 14.3c-.2-.7-.4-1.5-.4-2.3s.2-1.6.4-2.3V6.6H1.3C.5 8.2 0 10 0 12s.5 3.8 1.3 5.4l4-3.1z"/>
+                <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C18 1.2 15.2 0 12 0 7.3 0 3.3 2.6 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z"/>
+              </svg>
+              <span>Google</span>
+            </button>
+            <button type="button" class="btn-oauth" data-oauth="GitHub" data-target="signin">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
+              </svg>
+              <span>GitHub</span>
+            </button>
+          </div>
+
+          <p class="form-footer" style="--i: 6" data-reveal>
+            <span>Need an account?</span>
+            <button type="button" class="text-link" data-switch="signup">Create one</button>
+          </p>
+
+          <div class="status-banner{% if mode == 'signin' and messages %} is-visible status-banner--{{ 'error' if messages[0][0] == 'error' else 'confirmed' }}{% endif %}" id="signinStatus" role="status" aria-live="polite">
+            {% if mode == 'signin' and messages %}<span>{{ messages[0][1] }}</span>{% endif %}
+          </div>
+        </form>
+      </div>
+
+      <!-- SIGN UP FORM (Right Pane) -->
+      <div class="form-pane form-pane--signup" id="signupPane"{% if mode != 'signup' %} inert{% endif %}>
+        <h1 class="form-title" style="--i: 0" data-reveal>Create Account</h1>
+        <p class="form-subtitle" style="--i: 1" data-reveal>
+          Create your account in a few quick steps.
+        </p>
+
+        <form class="auth-form" id="signupForm" method="post" action="{{ url_for('auth.register') }}" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          {% if next_target %}<input type="hidden" name="next" value="{{ next_target }}" />{% endif %}
+          <div class="field" style="--i: 2" data-reveal>
+            <label for="signup-username">Username</label>
+            <div class="input-wrap">
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+              <input
+                id="signup-username"
+                name="username"
+                type="text"
+                value="{{ form.get('username', '') if form else '' }}"
+                autocomplete="username"
+                placeholder="alex_reader"
+                required
+                minlength="3"
+                maxlength="24"
+                pattern="[A-Za-z0-9_]+"
+                aria-describedby="signup-username-error"
+              />
+            </div>
+            <div class="field-error" id="signup-username-error" role="alert">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+              <span></span>
+            </div>
+          </div>
+
+          <div class="field" style="--i: 3" data-reveal>
+            <label for="signup-email">Work Email</label>
+            <div class="input-wrap">
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                <polyline points="22,6 12,13 2,6"></polyline>
+              </svg>
+              <input
+                id="signup-email"
+                name="email"
+                type="email"
+                value="{{ form.get('email', '') if form else '' }}"
+                autocomplete="email"
+                placeholder="alex@studio.io"
+                required
+                maxlength="254"
+                aria-describedby="signup-email-error"
+              />
+            </div>
+            <div class="field-error" id="signup-email-error" role="alert">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+              <span></span>
+            </div>
+          </div>
+
+          <div class="field" style="--i: 4" data-reveal>
+            <label for="signup-password">Password</label>
+            <div class="input-wrap">
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+              <input
+                id="signup-password"
+                name="password"
+                type="password"
+                class="has-toggle"
+                autocomplete="new-password"
+                placeholder="At least 8 characters"
+                required
+                minlength="8"
+                aria-describedby="signup-password-error"
+              />
+              <button
+                type="button"
+                class="toggle-pw"
+                data-toggle-target="signup-password"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                <svg class="icon-eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <svg class="icon-eye-closed is-hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                  <line x1="1" y1="1" x2="23" y2="23"></line>
+                </svg>
+              </button>
+            </div>
+            <div class="field-error" id="signup-password-error" role="alert">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+              <span></span>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary" style="--i: 5" data-reveal>
+            <span>Create Account</span>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+
+          <div class="oauth-divider" style="--i: 6" data-reveal>or sign up with</div>
+          <div class="oauth-row" style="--i: 6" data-reveal>
+            <button type="button" class="btn-oauth" data-oauth="Google" data-target="signup">
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z"/>
+                <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1C3.3 21.4 7.3 24 12 24z"/>
+                <path fill="#FBBC05" d="M5.3 14.3c-.2-.7-.4-1.5-.4-2.3s.2-1.6.4-2.3V6.6H1.3C.5 8.2 0 10 0 12s.5 3.8 1.3 5.4l4-3.1z"/>
+                <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C18 1.2 15.2 0 12 0 7.3 0 3.3 2.6 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z"/>
+              </svg>
+              <span>Google</span>
+            </button>
+            <button type="button" class="btn-oauth" data-oauth="GitHub" data-target="signup">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
+              </svg>
+              <span>GitHub</span>
+            </button>
+          </div>
+
+          <p class="form-footer" style="--i: 7" data-reveal>
+            <span>Already registered?</span>
+            <button type="button" class="text-link" data-switch="signin">Sign in instead</button>
+          </p>
+
+          <div class="status-banner{% if mode == 'signup' and messages %} is-visible status-banner--{{ 'error' if messages[0][0] == 'error' else 'confirmed' }}{% endif %}" id="signupStatus" role="status" aria-live="polite">
+            {% if mode == 'signup' and messages %}<span>{{ messages[0][1] }}</span>{% endif %}
+          </div>
+        </form>
+      </div>
+
+      <!-- GPU DIAGONAL SWEEP LAYER (Desktop) + VERTICAL WIPE LAYER (Mobile) -->
+      <div class="curtain-bg" aria-hidden="true"></div>
+      <div class="curtain-mobile-wipe" id="mobileWipe" aria-hidden="true"></div>
+
+      <!-- CURTAIN COPY PANEL (Shown when data-mode="signin") -->
+      <aside class="curtain-panel curtain-panel--signin" id="curtainSignin" aria-label="Switch to sign up"{% if mode != 'signin' %} inert{% endif %}>
+        <div class="curtain-top">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12 2 22 12 12 22 2 12 12 2"></polygon>
+          </svg>
+          <span>ACCESS · 01</span>
         </div>
-        <div class="form-field">
-          <label for="password">Password</label>
-          <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+
+        <div class="curtain-main">
+          <h2 class="curtain-title">New here?</h2>
+          <p class="curtain-copy">
+            Create your account in seconds and keep everything in one place.
+          </p>
+          <button type="button" class="btn-curtain" data-switch="signup">
+            <span>Sign Up</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
         </div>
-        <label class="remember-row">
-          <input class="form-check-input" type="checkbox" name="remember" id="remember">
-          <span>Keep me signed in on this device</span>
-        </label>
-        <button class="btn btn-primary btn-lg w-100 auth-submit" type="submit">
-          Sign in <i class="bi bi-arrow-right"></i>
-        </button>
-      </form>
 
-      <p class="auth-switch">New to Nira? <a href="{{ url_for('auth.register', next=next_target) if next_target else url_for('auth.register') }}">Create an account</a></p>
-    </div>
+        <div class="curtain-foot">
+          <span>Encrypted session</span>
+          <span class="curtain-dot" aria-hidden="true"></span>
+          <span>SSO ready</span>
+        </div>
+      </aside>
 
-    <p class="auth-footnote"><i class="bi bi-lock"></i> Your password is hashed and your documents are never shared between accounts.</p>
-  </section>
-</div>
-{% endblock %}
+      <!-- CURTAIN COPY PANEL (Shown when data-mode="signup") -->
+      <aside class="curtain-panel curtain-panel--signup" id="curtainSignup" aria-label="Switch to sign in"{% if mode != 'signup' %} inert{% endif %}>
+        <div class="curtain-top">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12 2 22 12 12 22 2 12 12 2"></polygon>
+          </svg>
+          <span>ACCESS · 02</span>
+        </div>
+
+        <div class="curtain-main">
+          <h2 class="curtain-title">Welcome back</h2>
+          <p class="curtain-copy">
+            Sign in with your account details to pick up right where you left off.
+          </p>
+          <button type="button" class="btn-curtain" data-switch="signin">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="19" y1="12" x2="5" y2="12"></line>
+              <polyline points="12 19 5 12 12 5"></polyline>
+            </svg>
+            <span>Sign In</span>
+          </button>
+        </div>
+
+        <div class="curtain-foot">
+          <span>Fast onboarding</span>
+          <span class="curtain-dot" aria-hidden="true"></span>
+          <span>Zero setup</span>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/login.js') }}"></script>
+</body>
+</html>

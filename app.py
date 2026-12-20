@@ -7,6 +7,7 @@ from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request
 from werkzeug.exceptions import HTTPException
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from backend.auth import auth_bp, generate_csrf_token, limiter, login_manager
 from backend.chat import chat_bp
@@ -45,6 +46,8 @@ def create_app(config_overrides: dict | None = None) -> Flask:
     app.config.from_object(Config)
     if config_overrides:
         app.config.update(config_overrides)
+    if app.config.get("TRUST_PROXY"):
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     # Make sure numeric limits stay consistent after configuration overrides.
     app.config["MAX_UPLOAD_MB"] = max(1, int(app.config["MAX_UPLOAD_MB"]))

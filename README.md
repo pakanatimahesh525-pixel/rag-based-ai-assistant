@@ -39,6 +39,7 @@ It runs on Windows (and any OS with Python 3.11+) with Flask, SQLite, FAISS, Sen
 - Documents and indexes are isolated per user.
 
 ### Security and reliability
+- Combined sign-in and sign-up page. Every page and API needs a signed-in account.
 - Passwords hashed with Werkzeug (PBKDF2). Sessions handled by Flask-Login.
 - CSRF token required for all state-changing requests (`X-CSRF-Token` header or hidden form field).
 - Rate limiting with Flask-Limiter.
@@ -114,7 +115,7 @@ rag_ai_assistant/
 |   |-- rag_engine.py          Prompts, LLM, retrieval, SSE token streaming
 |   |-- chat.py                Chat page, APIs and SSE stream
 |-- templates/
-|   |-- base.html  login.html  register.html  dashboard.html  chat.html  error.html
+|   |-- base.html  login.html  dashboard.html  chat.html  error.html
 |-- static/
 |   |-- favicon.svg
 |   |-- css/style.css
@@ -197,6 +198,21 @@ The first document upload downloads the embedding model (`~90 MB`) and loads it,
 
 ---
 
+## Deploy on Render
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/pakanatimahesh525-pixel/rag-based-ai-assistant)
+
+The repo includes `render.yaml`. It creates a paid Python web service (`1c-2g`) with a 5 GB persistent disk mounted at `/var/data`.
+
+1. Open the deploy link above and sign in to Render.
+2. Connect the GitHub repo and apply the Blueprint.
+3. Enter `LLM_API_KEY` when Render asks for it. Render generates `SECRET_KEY` for you.
+4. When the deploy finishes, open the `.onrender.com` URL and create your account.
+
+`DATA_DIR=/var/data` keeps the SQLite database, uploaded PDFs, FAISS indexes, and the embedding model on the disk across deploys. The start command uses one Gunicorn worker with 8 threads so background PDF processing, SQLite, and the in-process rate limiter stay in one process. Vercel is not suitable for this app because it has no persistent disk, no long-lived background threads, and limits local ML packages and uploads.
+
+---
+
 ## Environment variables
 
 | Name | Default | Purpose |
@@ -231,6 +247,8 @@ The first document upload downloads the embedding model (`~90 MB`) and loads it,
 | `RATELIMIT_ENABLED` | `1` | Enable or disable rate limits. |
 | `RATELIMIT_STORAGE_URI` | `memory://` | Rate limit storage. |
 | `SESSION_COOKIE_SECURE` | `0` | Set to `1` when serving over HTTPS. |
+| `DATA_DIR` | project folder | Folder for `instance/`, `uploads/`, and `vector_store/`. Set to a mounted disk path in production. |
+| `TRUST_PROXY` | `0` | Set to `1` behind one reverse proxy (for example Render) so HTTPS and client IPs are detected. |
 
 ---
 
@@ -304,4 +322,4 @@ $env:RUN_LIVE_LLM_TESTS="1"; .venv/Scripts/python.exe -m pytest tests/test_live_
 - The in-memory rate limiter is per process; use a shared backend (for example Redis) for multiple workers.
 - One local process is assumed for document processing threads.
 - `pypdf` cannot recover text from every malformed PDF; such files are marked Failed with a message.
-- The app is designed for local use over HTTP. For public deployment, use HTTPS, `SESSION_COOKIE_SECURE=1`, a production WSGI server, and a shared rate limit store.
+- For public deployment, use HTTPS, `SESSION_COOKIE_SECURE=1`, one Gunicorn worker with threads (as in `render.yaml`), and a shared rate limit store if you run more than one instance.
