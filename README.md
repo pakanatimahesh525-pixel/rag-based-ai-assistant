@@ -28,7 +28,7 @@ It runs on Windows (and any OS with Python 3.11+) with Flask, SQLite, FAISS, Sen
 - Upload one or many PDFs. Drag and drop works in the sidebar and the composer.
 - Upload status for each file: Uploading, Processing, Generating embeddings, Completed, Failed.
 - A failed PDF shows a Retry button. It runs processing again on the stored file with the current server settings, for example after raising `OCR_DPI` or turning OCR on. No new upload is needed.
-- Text is extracted page by page, split into overlapping chunks, embedded with a local Sentence Transformers model, and stored in a per-user FAISS index.
+- Text is extracted page by page, split into overlapping chunks, embedded with a local Sentence Transformers model (or an OpenAI-compatible embeddings API for low-memory hosts), and stored in a per-user FAISS index.
 - Scanned PDFs with no text layer are read with local OCR (RapidOCR + pypdfium2). Pages with fewer than `OCR_MIN_TEXT_CHARS` characters of embedded text are rendered to images and recognized page by page. OCR runs on the CPU with no external service or API key.
 - Chunks and embeddings are also saved in SQLite so a deleted or damaged index can be rebuilt.
 - Hybrid search combines vector similarity with exact keyword matching, so names, model numbers, and other exact terms match better.
@@ -199,11 +199,37 @@ The first document upload downloads the embedding model (`~90 MB`) and loads it,
 
 ---
 
+## Deploy on Railway (free)
+
+The repo includes `Dockerfile`, `requirements-cloud.txt`, and `.dockerignore`. The Docker image skips Torch and local OCR, so it fits a small free instance. It uses Gemini (or another OpenAI-compatible API) for both chat and embeddings.
+
+1. In Railway, create a project from this GitHub repo. Railway detects `Dockerfile`.
+2. Add a volume and mount it at `/data`.
+3. Add these service variables:
+
+   ```ini
+   DATA_DIR=/data
+   SECRET_KEY=<long-random-string>
+   SESSION_COOKIE_SECURE=1
+   TRUST_PROXY=1
+   LLM_API_KEY=<your-gemini-key>
+   LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+   LLM_MODEL=gemini-3.5-flash-lite
+   EMBEDDING_PROVIDER=openai
+   EMBEDDING_MODEL=gemini-embedding-001
+   EMBEDDING_DIMENSIONS=768
+   OCR_ENABLED=0
+   ```
+
+4. Generate a public domain for the service and open it.
+
+The Railway Free plan needs no card. It gives a 0.5 GB volume, 0.5 GB RAM, and $5 of monthly usage credit. Services sleep after 5-10 minutes idle and wake on the next request. OCR is off in this image, so scanned image PDFs without a text layer are not readable there. Text PDFs work normally.
+
 ## Deploy on Render
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/pakanatimahesh525-pixel/rag-based-ai-assistant)
 
-The repo includes `render.yaml`. It creates a paid Python web service (`1c-2g`) with a 5 GB persistent disk mounted at `/var/data`.
+The repo includes `render.yaml`. It creates a paid Python web service (`1c-2g`) with a 5 GB persistent disk mounted at `/var/data`. Render requires a payment method for paid services and disks.
 
 1. Open the deploy link above and sign in to Render.
 2. Connect the GitHub repo and apply the Blueprint.
@@ -228,9 +254,14 @@ The repo includes `render.yaml`. It creates a paid Python web service (`1c-2g`) 
 | `LLM_TIMEOUT_SECONDS` | `90` | Request timeout. |
 | `LLM_MAX_RETRIES` | `1` | Retries for transient LLM errors. |
 | `LLM_MAX_TOKENS` | `2048` | Max answer length. |
-| `EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | Local embedding model. |
-| `EMBEDDING_DEVICE` | `cpu` | `cpu` or `cuda`. |
+| `EMBEDDING_PROVIDER` | `local` | `local` for Sentence Transformers, or `openai` for an OpenAI-compatible embeddings API. |
+| `EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | Local model, or API model such as `gemini-embedding-001` when `EMBEDDING_PROVIDER=openai`. |
+| `EMBEDDING_DEVICE` | `cpu` | `cpu` or `cuda` (local mode). |
 | `EMBEDDING_BATCH_SIZE` | `32` | Embedding batch size. |
+| `EMBEDDING_API_KEY` | `LLM_API_KEY` | API key for API embeddings. |
+| `EMBEDDING_BASE_URL` | `LLM_BASE_URL` | Base URL for API embeddings. |
+| `EMBEDDING_DIMENSIONS` | `0` | Output dimensions for API embeddings; `0` uses the provider default. |
+| `EMBEDDING_TIMEOUT_SECONDS` | `60` | Timeout for each API embedding request. |
 | `CHUNK_SIZE` / `CHUNK_OVERLAP` | `1000` / `150` | Text chunking (characters). |
 | `RAG_TOP_K` | `6` | Chunks sent to the LLM. |
 | `RAG_CANDIDATE_K` | `14` | Candidate chunks before filtering. |

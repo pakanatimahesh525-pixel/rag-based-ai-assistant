@@ -88,18 +88,118 @@ class EmbeddingService:
         return self.embed_texts([text])[0]
 
 
-_embedding_service: EmbeddingService | None = None
+class OpenAIEmbeddingService:
+    """Lazy, thread-safe wrapper around an OpenAI-compatible embeddings API."""
+
+    def __init__(
+        self,
+        model_name: str,
+        api_key: str,
+        base_url: str,
+        batch_size: int = 32,
+        dimensions: int = 0,
+        timeout: float = 60.0,
+    ):
+        self.model_name = model_name
+        self.api_key = api_key
+        self.base_url = base_url
+        self.batch_size = max(1, int(batch_size))
+        self.dimensions = max(0, int(dimensions))
+        self.timeout = float(timeout)
+        self._client = None
+        self._load_lock = threading.Lock()
+        self._embed_lock = threading.RLock()
+
+    def _get_client(self):
+        if self._client is None:
+            with self._load_lock:
+                if self._client is None:
+                    if not self.api_key:
+                        raise RuntimeError(
+                            "EMBEDDING_API_KEY or LLM_API_KEY is required for API embeddings."
+                        )
+                    if not self.base_url:
+                        raise RuntimeError(
+                            "EMBEDDING_BASE_URL or LLM_BASE_URL is required for API embeddings."
+                        )
+                    from openai import OpenAI
+
+                    self._client = OpenAI(
+                        api_key=self.api_key,
+                        base_url=self.base_url,
+                        timeout=self.timeout,
+                        max_retries=1,
+                    )
+                    logger.info("Using embedding API %s at %s", self.model_name, self.base_url)
+        return self._client
+
+    def warm_up(self) -> None:
+        """Create the API client without embedding a document."""
+        self._get_client()
+
+    def embed_texts(self, texts: list[str], on_batch=None) -> list[list[float]]:
+        """Embed texts in batches. on_batch(done, total) is called after each batch."""
+        if not texts:
+            return []
+        vectors: list[list[float]] = []
+        total = len(texts)
+        with self._embed_lock:
+            client = self._get_client()
+            for start in range(0, total, self.batch_size):
+                batch = texts[start : start + self.batch_size]
+                kwargs = {"model": self.model_name, "input": batch}
+                if self.dimensions:
+                    kwargs["dimensions"] = self.dimensions
+                response = client.embeddings.create(**kwargs)
+                data = list(response.data)
+                if len(data) != len(batch):
+                    raise RuntimeError(
+                        f"Embedding API returned {len(data)} vectors for {len(batch)} inputs."
+                    )
+                array = np.asarray([item.embedding for item in data], dtype=np.float32)
+                if array.ndim == 1:
+                    array = array.reshape(1, -1)
+                norms = np.linalg.norm(array, axis=1, keepdims=True)
+                norms[norms == 0] = 1.0
+                array = array / norms
+                vectors.extend(array.tolist())
+                if on_batch is not None:
+                    on_batch(min(start + len(batch), total), total)
+        return vectors
+
+    def embed_query(self, text: str) -> list[float]:
+        return self.embed_texts([text])[0]
+
+
+_embedding_service: EmbeddingService | OpenAIEmbeddingService | None = None
 _embedding_service_lock = threading.Lock()
 
 
-def get_embedding_service() -> EmbeddingService:
+def get_embedding_service() -> EmbeddingService | OpenAIEmbeddingService:
     """Return the process-wide embedding service for the current Flask config."""
     global _embedding_service
     cfg = current_app.config
-    signature = (cfg["EMBEDDING_MODEL"], cfg.get("EMBEDDING_DEVICE", "cpu"), int(cfg.get("EMBEDDING_BATCH_SIZE", 32)))
+    provider = (cfg.get("EMBEDDING_PROVIDER") or "local").strip().lower()
+    model_name = cfg["EMBEDDING_MODEL"]
+    batch_size = max(1, int(cfg.get("EMBEDDING_BATCH_SIZE", 32)))
+    if provider in {"openai", "api", "openai-compatible", "gemini"}:
+        api_key = (cfg.get("EMBEDDING_API_KEY") or cfg.get("LLM_API_KEY") or "").strip()
+        base_url = (cfg.get("EMBEDDING_BASE_URL") or cfg.get("LLM_BASE_URL") or "").strip()
+        dimensions = max(0, int(cfg.get("EMBEDDING_DIMENSIONS", 0) or 0))
+        timeout = float(cfg.get("EMBEDDING_TIMEOUT_SECONDS", 60.0))
+        signature = ("openai", model_name, base_url, api_key, batch_size, dimensions, timeout)
+        with _embedding_service_lock:
+            if _embedding_service is None or getattr(_embedding_service, "_signature", None) != signature:
+                _embedding_service = OpenAIEmbeddingService(
+                    model_name, api_key, base_url, batch_size, dimensions, timeout
+                )
+                _embedding_service._signature = signature
+            return _embedding_service
+    device = cfg.get("EMBEDDING_DEVICE", "cpu")
+    signature = ("local", model_name, device, batch_size)
     with _embedding_service_lock:
         if _embedding_service is None or getattr(_embedding_service, "_signature", None) != signature:
-            _embedding_service = EmbeddingService(*signature)
+            _embedding_service = EmbeddingService(model_name, device, batch_size)
             _embedding_service._signature = signature
         return _embedding_service
 

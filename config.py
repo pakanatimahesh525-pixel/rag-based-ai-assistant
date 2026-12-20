@@ -93,10 +93,16 @@ class Config:
     LLM_MAX_RETRIES = _env_int("LLM_MAX_RETRIES", 1)
     LLM_MAX_TOKENS = _env_int("LLM_MAX_TOKENS", 2048)
 
-    # Embeddings
+    # Embeddings. "local" uses Sentence Transformers; "openai" uses an
+    # OpenAI-compatible embeddings API (for example Gemini) to save memory.
+    EMBEDDING_PROVIDER = (os.getenv("EMBEDDING_PROVIDER") or "local").strip().lower()
     EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2").strip()
     EMBEDDING_DEVICE = os.getenv("EMBEDDING_DEVICE", "cpu").strip()
     EMBEDDING_BATCH_SIZE = max(1, _env_int("EMBEDDING_BATCH_SIZE", 32))
+    EMBEDDING_API_KEY = (os.getenv("EMBEDDING_API_KEY") or LLM_API_KEY or "").strip()
+    EMBEDDING_BASE_URL = (os.getenv("EMBEDDING_BASE_URL") or LLM_BASE_URL or "").strip()
+    EMBEDDING_DIMENSIONS = max(0, _env_int("EMBEDDING_DIMENSIONS", 0))
+    EMBEDDING_TIMEOUT_SECONDS = _env_float("EMBEDDING_TIMEOUT_SECONDS", 60.0)
 
     # RAG
     CHUNK_SIZE = max(200, _env_int("CHUNK_SIZE", 1000))

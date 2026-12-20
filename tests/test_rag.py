@@ -11,6 +11,7 @@ from langchain_core.messages import SystemMessage
 from backend import chat as chat_module
 from backend import rag_engine
 from backend.database import Document, DocumentChunk, Message, User, db
+from backend.embeddings import OpenAIEmbeddingService
 from backend.pdf_processor import chunk_pages, extract_pdf_pages
 from tests.conftest import HELIOS_PAGE_ONE, HELIOS_PAGE_TWO, events_named, parse_sse
 from tests.pdf_fixture import build_pdf
@@ -27,6 +28,36 @@ def _upload_and_wait(client, upload_pdf, pdf_bytes, name, token):
     documents = client.get("/api/documents").get_json()["documents"]
     document = next(doc for doc in documents if doc["id"] == doc_id)
     return document
+
+
+def test_openai_embedding_service_batches_and_normalizes(monkeypatch):
+    calls = []
+    progress = []
+
+    class FakeEmbeddings:
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            return SimpleNamespace(
+                data=[SimpleNamespace(embedding=[3.0, 4.0]) for _ in kwargs["input"]]
+            )
+
+    client = SimpleNamespace(embeddings=FakeEmbeddings())
+    service = OpenAIEmbeddingService(
+        "gemini-embedding-001",
+        "test-key",
+        "https://example.invalid/v1",
+        batch_size=2,
+        dimensions=768,
+    )
+    monkeypatch.setattr(service, "_get_client", lambda: client)
+    vectors = service.embed_texts(["one", "two", "three"], on_batch=lambda done, total: progress.append((done, total)))
+
+    assert len(vectors) == 3
+    assert all(len(vector) == 2 for vector in vectors)
+    assert all(abs(sum(value * value for value in vector) - 1.0) < 1e-5 for vector in vectors)
+    assert [len(call["input"]) for call in calls] == [2, 1]
+    assert all(call["model"] == "gemini-embedding-001" and call["dimensions"] == 768 for call in calls)
+    assert progress == [(2, 3), (3, 3)]
 
 
 def test_follow_up_rewrite_only_applies_to_short_or_referring_questions():

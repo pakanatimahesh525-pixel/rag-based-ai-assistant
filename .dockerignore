@@ -1,0 +1,13 @@
+.env
+.venv
+.git
+.gitignore
+__pycache__/
+*.pyc
+.pytest_cache/
+instance/
+uploads/
+vector_store/
+tests/
+render.yaml
+*.log

@@ -1,0 +1,16 @@
+# Lightweight cloud install. Embeddings use an OpenAI-compatible API and OCR
+# stays off, so Torch and the local OCR packages are not needed.
+Flask==3.1.3
+gunicorn==27.0.1
+Flask-Login==0.6.3
+Flask-SQLAlchemy==3.1.1
+Flask-Limiter==4.1.1
+python-dotenv==1.2.4
+
+langchain==1.7.0
+langchain-core==1.9.5
+langchain-openai==1.8.11
+langchain-text-splitters==1.2.0
+
+faiss-cpu==1.16.1
+pypdf==7.4.1
