@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 from flask_login import UserMixin
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import event, text
+from sqlalchemy import event, inspect, text
 from sqlalchemy.engine import Engine
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -51,6 +51,7 @@ class User(UserMixin, db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(32), unique=True, nullable=False, index=True)
+    full_name = db.Column(db.String(80), nullable=True)
     email = db.Column(db.String(255), unique=True, nullable=False, index=True)
     password_hash = db.Column(db.String(255), nullable=False)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
@@ -69,13 +70,25 @@ class User(UserMixin, db.Model):
         return check_password_hash(self.password_hash, password)
 
     @property
+    def display_name(self) -> str:
+        name = (self.full_name or "").strip()
+        return name or self.username
+
+    @property
     def initials(self) -> str:
+        name = (self.full_name or "").strip()
+        if name:
+            parts = name.split()
+            letters = parts[0][:1] + (parts[-1][:1] if len(parts) > 1 else "")
+            return letters.upper()
         return (self.username[:2] if self.username else "U").upper()
 
     def to_dict(self) -> dict:
         return {
             "id": self.id,
             "username": self.username,
+            "full_name": self.full_name,
+            "display_name": self.display_name,
             "email": self.email,
             "initials": self.initials,
             "created_at": iso_utc(self.created_at),
@@ -229,6 +242,11 @@ class DocumentChunk(db.Model):
 def init_db() -> None:
     """Create all tables. Safe to call on every startup."""
     db.create_all()
+    # Add newer columns to existing SQLite databases without a migration tool.
+    columns = {column["name"] for column in inspect(db.engine).get_columns("users")}
+    if "full_name" not in columns:
+        with db.engine.begin() as connection:
+            connection.execute(text("ALTER TABLE users ADD COLUMN full_name VARCHAR(80)"))
 
 
 def recover_interrupted_work() -> None:

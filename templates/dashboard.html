@@ -16,7 +16,7 @@
       </button>
       <div class="user-chip" title="{{ current_user.email }}">
         <span class="avatar avatar-sm">{{ current_user.initials }}</span>
-        <span class="user-chip-name">{{ current_user.username }}</span>
+        <span class="user-chip-name">{{ current_user.display_name }}</span>
       </div>
       <form method="post" action="{{ url_for('auth.logout') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -39,7 +39,7 @@
     <section class="dash-hero">
       <div class="dash-hero-copy">
         <span class="eyebrow">Your workspace</span>
-        <h1>{{ greeting }}, {{ current_user.username }}</h1>
+        <h1>{{ greeting }}, {{ current_user.display_name }}</h1>
         <p>Ask anything in General mode, or upload a PDF and get answers grounded in your own documents.</p>
       </div>
       <div class="dash-hero-actions">

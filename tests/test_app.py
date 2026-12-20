@@ -60,6 +60,12 @@ def test_register_page_uses_combined_login_page_and_allows_sign_up_without_confi
     assert response.status_code == 302
     assert response.headers["Location"].endswith("/dashboard")
     assert client.get("/chat").status_code == 200
+    dashboard = client.get("/dashboard").get_data(as_text=True)
+    assert "Good " in dashboard and "no_confirm_user" in dashboard
+    with app.app_context():
+        user = User.query.filter_by(username="no_confirm_user").one()
+        assert user.full_name is None
+        assert user.display_name == "no_confirm_user"
 
 
 def test_register_login_logout_flow_and_open_redirect(app, client):
@@ -87,6 +93,7 @@ def test_register_login_logout_flow_and_open_redirect(app, client):
         data={
             "csrf_token": token,
             "username": "Alice_Reader",
+            "full_name": "  Alice   Reader ",
             "email": "Alice@Example.com",
             "password": "StrongPass123!",
             "confirm_password": "StrongPass123!",
@@ -99,8 +106,13 @@ def test_register_login_logout_flow_and_open_redirect(app, client):
     dashboard = client.get("/dashboard")
     assert dashboard.status_code == 200
     html = dashboard.get_data(as_text=True)
-    assert "alice_reader" in html
+    assert "Alice Reader" in html
     assert "Recent conversations" in html
+    with app.app_context():
+        user = User.query.filter_by(username="alice_reader").one()
+        assert user.full_name == "Alice Reader"
+        assert user.display_name == "Alice Reader"
+        assert user.initials == "AR"
     assert "Upload PDFs" in html
     assert "Content-Security-Policy" in dashboard.headers
     assert dashboard.headers["X-Content-Type-Options"] == "nosniff"

@@ -82,14 +82,14 @@ SQLite (instance/database.db)   uploads/   vector_store/user_<id>/index.faiss + 
 ### Streaming endpoint events
 | Event | Data |
 | --- | --- |
-| `start` | `conversation_id`, `user_message_id`, `assistant_message_id`, `mode`, `title` |
-| `sources` | list of `{document_id, document_name, page, score}` (Document mode only) |
-| `token` | `{text}` |
-| `done` | `{message_id, conversation_id, title, status}` |
-| `error` | `{message, recovery}` |
+| `start` | `{conversation, user_message, assistant_message, mode}` |
+| `sources` | `{sources: [{index, document_id, document_name, page, url}]}` (Document mode; empty in General mode) |
+| `token` | `{content}` |
+| `done` | `{assistant_message, conversation}` |
+| `error` | `{error, assistant_message, conversation}` |
 
 ### Database tables
-- `users`: id, username, email, password_hash, timestamps.
+- `users`: id, username, full_name (optional), email, password_hash, timestamps.
 - `conversations`: id, user_id, title, mode, timestamps.
 - `messages`: id, conversation_id, role (`user`/`assistant`), content, status (`completed`/`stopped`/`error`), sources JSON, timestamps.
 - `documents`: id, user_id, original_name, stored_name, size, pages, status, error, progress, chunk_count, timestamps.
@@ -293,7 +293,7 @@ cd "D:/RAG Based AI Assistant/rag_ai_assistant"
 .venv/Scripts/python.exe -m pytest -q
 ```
 
-Result at the time of writing: 32 passed, 1 skipped. The skipped test is the live LLM test. The OCR tests skip themselves when the OCR packages are not installed.
+Result at the time of writing: 38 passed, 1 skipped. The skipped test is the live LLM test. The OCR tests skip themselves when the OCR packages are not installed.
 
 What the tests cover:
 - Registration, login, logout, duplicate users, open-redirect blocking, CSRF, session reset on sign-in, rate-limited routes.

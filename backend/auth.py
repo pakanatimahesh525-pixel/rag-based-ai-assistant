@@ -118,14 +118,17 @@ def register():
             return render_template("login.html", mode="signup", form={}, next_target=next_target), 400
 
         username = _form_value("username").lower()
+        full_name = " ".join(_form_value("full_name").split())
         email = _form_value("email").lower()
         password = request.form.get("password") or ""
         confirm = request.form.get("confirm_password")
-        form = {"username": username, "email": email}
+        form = {"username": username, "full_name": full_name, "email": email}
 
         error = None
         if not USERNAME_RE.match(username):
             error = "Username must be 3 to 24 characters and use only letters, numbers, or underscores."
+        elif len(full_name) > 80:
+            error = "Full name must be 80 characters or fewer."
         elif not EMAIL_RE.match(email) or len(email) > 254:
             error = "Enter a valid email address."
         elif len(password) < 8:
@@ -139,7 +142,7 @@ def register():
             if User.query.filter_by(username=username).first() or User.query.filter_by(email=email).first():
                 error = "An account with that username or email already exists."
             else:
-                user = User(username=username, email=email)
+                user = User(username=username, email=email, full_name=full_name or None)
                 user.set_password(password)
                 db.session.add(user)
                 try:
