@@ -45,7 +45,6 @@ from backend.rag_engine import (
     friendly_llm_error,
     llm_configured,
     llm_status,
-    no_context_answer,
     prepare_document_context,
     stream_llm_tokens,
 )
@@ -527,17 +526,15 @@ def _completion_response(
             if mode == "document":
                 prepared = prepare_document_context(user_id, user_text, history)
                 if prepared.reason:
+                    # No usable document context (no documents, or nothing relevant).
+                    # Answer from general knowledge and send no document citations.
                     sources = []
-                    answer = no_context_answer(prepared.reason)
                     yield _sse("sources", {"sources": []})
-                    accumulated = answer
-                    yield _sse("token", {"content": answer})
-                    saved = save_final("complete")
-                    yield _sse("done", {"assistant_message": saved, "conversation": _conversation_snapshot(conversation_id)})
-                    return
-                sources = prepared.sources
-                yield _sse("sources", {"sources": sources})
-                prompt_messages = build_prompt_messages("document", user_text, history, context=prepared.context)
+                    prompt_messages = build_prompt_messages("document", user_text, history, context="")
+                else:
+                    sources = prepared.sources
+                    yield _sse("sources", {"sources": sources})
+                    prompt_messages = build_prompt_messages("document", user_text, history, context=prepared.context)
             else:
                 yield _sse("sources", {"sources": []})
                 prompt_messages = build_prompt_messages("general", user_text, history)

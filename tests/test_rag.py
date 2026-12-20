@@ -360,6 +360,9 @@ def test_document_mode_streams_answer_with_citations_and_guards(
 
     def fake_stream(messages):
         captured.append(messages)
+        if "FIFA" in messages[-1].content:
+            yield "The 1998 FIFA World Cup final was won by France."
+            return
         yield "The Helios battery uses "
         yield "SaltCore [1]."
 
@@ -395,7 +398,8 @@ def test_document_mode_streams_answer_with_citations_and_guards(
     assert len(captured) == 1
     system_message = captured[0][0]
     assert isinstance(system_message, SystemMessage)
-    assert "ONLY" in system_message.content
+    assert "general knowledge" in system_message.content
+    assert "consensual adult sexual content" in system_message.content
     assert "SaltCore" in system_message.content
     assert "helios_manual.pdf" in system_message.content
     assert captured[0][-1].content == "Which battery chemistry does the Helios battery use?"
@@ -419,7 +423,7 @@ def test_document_mode_streams_answer_with_citations_and_guards(
     message_types = [message.type for message in captured[0]]
     assert message_types == ["system", "human", "ai", "human"]
 
-    # A question that is not covered by the documents never reaches the LLM.
+    # A question outside the documents is answered from general knowledge.
     captured.clear()
     unrelated = client.post(
         "/api/chat/stream",
@@ -427,12 +431,14 @@ def test_document_mode_streams_answer_with_citations_and_guards(
         headers=headers,
     )
     unrelated_events = parse_sse(unrelated.get_data(as_text=True))
-    assert captured == []
+    assert len(captured) == 1
     assert events_named(unrelated_events, "sources")[0]["sources"] == []
-    guard_answer = events_named(unrelated_events, "done")[0]["assistant_message"]
-    assert guard_answer["status"] == "complete"
-    assert "could not find information" in guard_answer["content"].lower()
-    assert guard_answer["content"] == rag_engine.NO_CONTEXT_ANSWERS["no_relevant_context"]
+    general_answer = events_named(unrelated_events, "done")[0]["assistant_message"]
+    assert general_answer["status"] == "complete"
+    assert "France" in general_answer["content"]
+    assert "SaltCore" not in captured[0][0].content
+    assert "helios_manual.pdf" not in captured[0][0].content
+    assert "general knowledge" in captured[0][0].content
 
     detail = client.get(f"/api/conversations/{conversation_id}").get_json()
     assert len(detail["messages"]) == 6
@@ -443,14 +449,14 @@ def test_document_mode_streams_answer_with_citations_and_guards(
         assert statuses == ["complete"] * 6
 
 
-def test_document_mode_without_documents_asks_for_upload(client, register_user, csrf, monkeypatch):
+def test_document_mode_without_documents_answers_from_general_knowledge(client, register_user, csrf, monkeypatch):
     register_user(client)
     token = csrf(client)
     calls = []
 
     def fake_stream(messages):
         calls.append(messages)
-        yield "should not be called"
+        yield "General answer without documents."
 
     monkeypatch.setattr(chat_module, "stream_llm_tokens", fake_stream)
     response = client.post(
@@ -459,9 +465,10 @@ def test_document_mode_without_documents_asks_for_upload(client, register_user, 
         headers=_headers(token),
     )
     events = parse_sse(response.get_data(as_text=True))
-    assert calls == []
+    assert len(calls) == 1
+    assert "no relevant document context" in calls[0][0].content
     answer = events_named(events, "done")[0]["assistant_message"]
-    assert "do not have any processed documents" in answer["content"]
+    assert "General answer without documents." in answer["content"]
     assert answer["sources"] == []
     assert events_named(events, "sources")[0]["sources"] == []
 
@@ -474,7 +481,13 @@ def test_cross_user_isolation_for_documents_and_conversations(
     headers = _headers(token)
     document = _upload_and_wait(client, upload_pdf, helios_pdf, "private_manual.pdf", token)
 
-    monkeypatch.setattr(chat_module, "stream_llm_tokens", lambda messages: iter(["Private answer [1]."]))
+    llm_calls = []
+
+    def fake_stream(messages):
+        llm_calls.append(messages)
+        yield "Private answer [1]."
+
+    monkeypatch.setattr(chat_module, "stream_llm_tokens", fake_stream)
     response = client.post(
         "/api/chat/stream",
         json={"message": "Which battery chemistry is used?", "mode": "document"},
@@ -526,6 +539,7 @@ def test_cross_user_isolation_for_documents_and_conversations(
     ).status_code == 404
 
     # The second user's document-mode chat never touches the first user's files.
+    llm_calls.clear()
     blocked = second_client.post(
         "/api/chat/stream",
         json={"message": "Which battery chemistry is used?", "mode": "document"},
@@ -533,7 +547,11 @@ def test_cross_user_isolation_for_documents_and_conversations(
     )
     blocked_events = parse_sse(blocked.get_data(as_text=True))
     blocked_answer = events_named(blocked_events, "done")[0]["assistant_message"]
-    assert "do not have any processed documents" in blocked_answer["content"]
+    assert events_named(blocked_events, "sources")[0]["sources"] == []
+    assert blocked_answer["sources"] == []
+    assert len(llm_calls) == 1
+    assert "SaltCore" not in llm_calls[0][0].content
+    assert "private_manual.pdf" not in llm_calls[0][0].content
     second_conversation_id = events_named(blocked_events, "start")[0]["conversation"]["id"]
     assert second_conversation_id != conversation_id
 

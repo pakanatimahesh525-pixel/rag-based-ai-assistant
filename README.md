@@ -4,7 +4,7 @@ Nira is a local, production-style AI chat assistant with a ChatGPT/Claude-like i
 It has two modes:
 
 - **General AI**: normal conversation with Markdown and syntax-highlighted code.
-- **Document AI**: answers questions from your uploaded PDFs (Retrieval-Augmented Generation) and cites document names and page numbers.
+- **Document AI**: answers questions from your uploaded PDFs (Retrieval-Augmented Generation) and cites document names and page numbers. Questions outside the PDFs are answered from general knowledge.
 
 It runs on Windows (and any OS with Python 3.11+) with Flask, SQLite, FAISS, Sentence Transformers, and any OpenAI-compatible chat API.
 
@@ -32,8 +32,9 @@ It runs on Windows (and any OS with Python 3.11+) with Flask, SQLite, FAISS, Sen
 - Scanned PDFs with no text layer are read with local OCR (RapidOCR + pypdfium2). Pages with fewer than `OCR_MIN_TEXT_CHARS` characters of embedded text are rendered to images and recognized page by page. OCR runs on the CPU with no external service or API key.
 - Chunks and embeddings are also saved in SQLite so a deleted or damaged index can be rebuilt.
 - Hybrid search combines vector similarity with exact keyword matching, so names, model numbers, and other exact terms match better.
-- Document AI answers only from retrieved context and lists the source document names and page numbers.
-- When the answer is not in the documents, Nira says so and does not invent facts.
+- Document AI lists the source document names and page numbers for facts from your PDFs.
+- When the answer is not in the documents, Nira answers from general knowledge, says the PDFs do not cover it, and does not invent citations.
+- Nira answers general and consensual adult questions directly. The AI provider can still decline requests under its own safety policy.
 - Broad requests (summary, key points, MCQs, interview questions, study notes, compare) use chunks sampled across all of your PDFs.
 - Conversation history is used for follow-up questions.
 - Documents and indexes are isolated per user.
@@ -74,7 +75,7 @@ SQLite (instance/database.db)   uploads/   vector_store/user_<id>/index.faiss + 
 ### Request flow
 1. The user sends a message. The browser calls `POST /api/chat/stream` with `fetch` and reads the response stream.
 2. The server saves the user message, checks the LLM configuration, and starts an SSE stream: `start`, `sources` (document mode), `token`..., then `done` or `error`.
-3. In Document mode the server builds a search query (short questions are rewritten with recent history), searches the user's FAISS index, filters by score threshold, and builds a numbered context with `[Source: file, page N]` labels. If nothing relevant is found, it returns a fixed grounded refusal without calling the LLM.
+3. In Document mode the server builds a search query (short questions are rewritten with recent history), searches the user's FAISS index, filters by score threshold, and builds a numbered context with `[Source: file, page N]` labels. If no document context is found (no documents, or nothing relevant), it sends the question to the LLM with an empty context and no document citations.
 4. The LLM answer streams back token by token. The final text is saved to SQLite.
 5. If the user presses Stop, the client aborts the request; the server saves the partial answer with status `stopped`.
 
@@ -302,8 +303,8 @@ $env:RUN_LIVE_LLM_TESTS="1"; .venv/Scripts/python.exe -m pytest tests/test_live_
 
 ## Troubleshooting
 
-- **"LLM is not configured" (HTTP 503)**: set `LLM_API_KEY` in `.env` and restart the app. In Document mode, upload/process a PDF first.
-- **The answer says the info is not in the documents**: the similarity score did not reach `RAG_SCORE_THRESHOLD`. Lower it (for example `0.22`) for more recall, or raise it for stricter answers.
+- **"LLM is not configured" (HTTP 503)**: set `LLM_API_KEY` in `.env` and restart the app.
+- **The answer says the PDFs do not cover the question**: the similarity score did not reach `RAG_SCORE_THRESHOLD`, so Nira answered from general knowledge. Lower it (for example `0.22`) for more document matches.
 - **First upload is slow**: the embedding model is being downloaded. Check your internet connection and disk space.
 - **A scanned PDF is slow to process**: pages with no text layer go through OCR on the CPU (about 2-5 seconds per page). Progress stays on "Processing" while OCR runs. A PDF with more scanned pages than `OCR_MAX_PAGES` fails with a clear message; split the file or raise the limit, then press Retry on the failed document.
 - **OCR text is poor**: raise `OCR_DPI` (for example `300`) and press Retry on the failed document in the sidebar. Low-resolution or blurry scans may still fail; the document then shows Failed with a message.

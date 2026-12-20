@@ -375,8 +375,8 @@
     if (isDoc) {
       els.welcomeTitle.textContent = ready ? 'What would you like to know?' : 'Turn your PDFs into answers.';
       els.welcomeCopy.textContent = ready
-        ? 'Ask across ' + ready + ' ready document' + (ready === 1 ? '' : 's') + '. Every answer cites its source pages.'
-        : 'Upload one or more PDFs, wait for processing, then ask questions, summarize, compare, or generate study notes.';
+        ? 'Ask across ' + ready + ' ready document' + (ready === 1 ? '' : 's') + ', or ask anything else. Document answers cite their source pages.'
+        : 'Upload one or more PDFs to search them, or ask general questions now.';
     } else {
       els.welcomeTitle.textContent = 'How can I help you today?';
       els.welcomeCopy.textContent = 'Ask a question, draft something, or work through code. Your conversation is saved automatically.';
