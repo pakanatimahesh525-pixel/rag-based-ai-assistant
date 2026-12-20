@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Nira AI Assistant{% endblock %}
+{% block body_class %}dashboard-body{% endblock %}
+
+{% block content %}
+<div class="dash-shell">
+  <header class="dash-nav">
+    <a class="brand" href="{{ url_for('auth.dashboard') }}">
+      <img class="brand-logo" src="{{ url_for('static', filename='favicon.svg') }}" alt="">
+      <span class="brand-name">Nira</span>
+    </a>
+    <div class="dash-nav-actions">
+      <a class="btn btn-soft btn-sm dashboard-open-chat" href="{{ url_for('chat.chat_page') }}"><i class="bi bi-chat-dots"></i><span>Open chat</span></a>
+      <button type="button" class="icon-btn" data-theme-toggle title="Toggle light or dark theme" aria-label="Toggle light or dark theme">
+        <i class="bi bi-sun-fill theme-icon-light"></i><i class="bi bi-moon-stars-fill theme-icon-dark"></i>
+      </button>
+      <div class="user-chip" title="{{ current_user.email }}">
+        <span class="avatar avatar-sm">{{ current_user.initials }}</span>
+        <span class="user-chip-name">{{ current_user.username }}</span>
+      </div>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="icon-btn" title="Sign out" aria-label="Sign out"><i class="bi bi-box-arrow-right"></i></button>
+      </form>
+    </div>
+  </header>
+
+  <main class="dash-main">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="dash-alerts" role="status">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ 'success' if category == 'success' else 'info' }} py-2 px-3 mb-3">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <section class="dash-hero">
+      <div class="dash-hero-copy">
+        <span class="eyebrow">Your workspace</span>
+        <h1>{{ greeting }}, {{ current_user.username }}</h1>
+        <p>Ask anything in General mode, or upload a PDF and get answers grounded in your own documents.</p>
+      </div>
+      <div class="dash-hero-actions">
+        <a class="btn btn-primary btn-lg" href="{{ url_for('chat.chat_page') }}"><i class="bi bi-plus-lg"></i> New chat</a>
+        <a class="btn btn-soft btn-lg" href="{{ url_for('chat.chat_page', mode='document') }}"><i class="bi bi-cloud-arrow-up"></i> Upload PDFs</a>
+      </div>
+    </section>
+
+    {% if not llm.configured %}
+      <div class="notice-banner notice-warning" role="status">
+        <i class="bi bi-plug"></i>
+        <div>
+          <strong>The AI service is not connected yet.</strong>
+          <span>Add <code>LLM_API_KEY</code> (and your model settings) to the <code>.env</code> file, then restart the server. You can still sign in and upload PDFs.</span>
+        </div>
+      </div>
+    {% endif %}
+
+    <section class="stats-grid" aria-label="Workspace statistics">
+      <div class="stat-card">
+        <span class="stat-icon stat-icon-violet"><i class="bi bi-chat-square-text"></i></span>
+        <div><strong>{{ stats.conversations }}</strong><span>Conversations</span></div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-icon stat-icon-teal"><i class="bi bi-file-earmark-check"></i></span>
+        <div><strong>{{ stats.documents }}</strong><span>Ready documents</span></div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-icon stat-icon-amber"><i class="bi bi-journal-text"></i></span>
+        <div><strong>{{ stats.pages }}</strong><span>Pages indexed</span></div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-icon stat-icon-rose"><i class="bi bi-boxes"></i></span>
+        <div><strong>{{ stats.chunks }}</strong><span>Text chunks</span></div>
+      </div>
+    </section>
+
+    <div class="dash-grid">
+      <section class="panel-card" aria-labelledby="recentChatsHeading">
+        <div class="panel-card-head">
+          <div>
+            <h2 id="recentChatsHeading">Recent conversations</h2>
+            <p>Pick up a thread or start a fresh one.</p>
+          </div>
+          <a class="panel-link" href="{{ url_for('chat.chat_page') }}">Open chat <i class="bi bi-arrow-up-right"></i></a>
+        </div>
+        {% if recent_conversations %}
+          <div class="recent-list">
+            {% for conversation in recent_conversations %}
+              <a class="recent-row" href="{{ url_for('chat.chat_page', conversation_id=conversation.id) }}">
+                <span class="recent-row-icon {{ 'mode-doc' if conversation.mode == 'document' else 'mode-gen' }}">
+                  <i class="bi {{ 'bi-file-earmark-text' if conversation.mode == 'document' else 'bi-chat-dots' }}"></i>
+                </span>
+                <span class="recent-row-main">
+                  <strong>{{ conversation.title }}</strong>
+                  <small>{{ 'Document AI' if conversation.mode == 'document' else 'General AI' }} · {{ conversation.updated_at.strftime('%b %d, %Y') }}</small>
+                </span>
+                <i class="bi bi-chevron-right recent-row-arrow"></i>
+              </a>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty-panel">
+            <span class="empty-panel-icon"><i class="bi bi-chat-square-dots"></i></span>
+            <strong>No conversations yet</strong>
+            <p>Start a chat and it will appear here for you to reopen later.</p>
+            <a class="btn btn-primary btn-sm" href="{{ url_for('chat.chat_page') }}"><i class="bi bi-plus-lg"></i> Start your first chat</a>
+          </div>
+        {% endif %}
+      </section>
+
+      <section class="panel-card" aria-labelledby="recentDocsHeading">
+        <div class="panel-card-head">
+          <div>
+            <h2 id="recentDocsHeading">Your documents</h2>
+            <p>PDFs are processed once and reused in every Document chat.</p>
+          </div>
+          <a class="panel-link" href="{{ url_for('chat.chat_page', mode='document') }}">Add PDFs <i class="bi bi-plus-lg"></i></a>
+        </div>
+        {% if recent_documents %}
+          <div class="recent-list">
+            {% for document in recent_documents %}
+              <div class="recent-row recent-doc-row">
+                <span class="recent-row-icon doc-icon"><i class="bi bi-file-earmark-pdf"></i></span>
+                <span class="recent-row-main">
+                  <strong title="{{ document.original_name }}">{{ document.original_name }}</strong>
+                  <small>
+                    {{ document.file_size|filesizeformat(true) }}
+                    {% if document.page_count %} · {{ document.page_count }} page{{ '' if document.page_count == 1 else 's' }}{% endif %}
+                    · <span class="status-inline status-{{ document.status }}">{{ document.status_label }}</span>
+                  </small>
+                </span>
+                {% if document.status == 'completed' %}
+                  <a class="icon-btn icon-btn-sm" href="{{ url_for('chat.api_document_file', document_id=document.id) }}" target="_blank" rel="noopener" title="Open PDF" aria-label="Open {{ document.original_name }}"><i class="bi bi-box-arrow-up-right"></i></a>
+                {% else %}
+                  <span class="status-dot status-dot-{{ document.status }}" title="{{ document.status_label }}"></span>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty-panel">
+            <span class="empty-panel-icon"><i class="bi bi-file-earmark-pdf"></i></span>
+            <strong>No documents yet</strong>
+            <p>Upload a PDF to summarize it, ask questions, or generate study notes with page citations.</p>
+            <a class="btn btn-primary btn-sm" href="{{ url_for('chat.chat_page', mode='document') }}"><i class="bi bi-cloud-arrow-up"></i> Upload your first PDF</a>
+          </div>
+        {% endif %}
+      </section>
+    </div>
+  </main>
+
+  <footer class="dash-footer">
+    <span>Nira AI Assistant</span>
+    <span>Private workspace · {{ current_user.email }}</span>
+  </footer>
+</div>
+{% endblock %}

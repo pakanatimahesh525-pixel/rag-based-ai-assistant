@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Create account · Nira AI Assistant{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+
+{% block content %}
+<div class="auth-shell">
+  <section class="auth-hero" aria-label="About Nira">
+    <div class="auth-hero-inner">
+      <a class="brand brand-on-dark" href="{{ url_for('auth.index') }}">
+        <img class="brand-logo" src="{{ url_for('static', filename='favicon.svg') }}" alt="">
+        <span class="brand-name">Nira</span>
+      </a>
+      <div class="auth-hero-copy">
+        <span class="hero-chip"><i class="bi bi-stars"></i> RAG-powered document intelligence</span>
+        <h2>Your next good idea starts with a question.</h2>
+        <p>Create a private workspace for general AI chat and PDF understanding in one place.</p>
+        <ul class="hero-points">
+          <li><span><i class="bi bi-file-earmark-text"></i></span><div><strong>Ask your documents</strong><small>Grounded answers with file names and page citations.</small></div></li>
+          <li><span><i class="bi bi-lightning-charge"></i></span><div><strong>Watch answers take shape</strong><small>Streaming replies, clean Markdown, and highlighted code.</small></div></li>
+          <li><span><i class="bi bi-shield-lock"></i></span><div><strong>Your workspace stays yours</strong><small>Every chat, PDF, and search index is isolated per account.</small></div></li>
+        </ul>
+      </div>
+      <p class="auth-hero-foot">Private by design · Built with Flask, LangChain, and FAISS</p>
+    </div>
+    <div class="hero-orb hero-orb-one"></div>
+    <div class="hero-orb hero-orb-two"></div>
+  </section>
+
+  <section class="auth-panel">
+    <div class="auth-panel-top">
+      <a class="brand auth-mobile-brand" href="{{ url_for('auth.index') }}">
+        <img class="brand-logo" src="{{ url_for('static', filename='favicon.svg') }}" alt="">
+        <span class="brand-name">Nira</span>
+      </a>
+      <button type="button" class="icon-btn" data-theme-toggle title="Toggle light or dark theme" aria-label="Toggle light or dark theme">
+        <i class="bi bi-sun-fill theme-icon-light"></i><i class="bi bi-moon-stars-fill theme-icon-dark"></i>
+      </button>
+    </div>
+
+    <div class="auth-card">
+      <span class="eyebrow">Create your workspace</span>
+      <h1>Join Nira</h1>
+      <p class="auth-lead">Set up a private account. It takes less than a minute.</p>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="auth-alerts" role="alert">
+            {% for category, message in messages %}
+              <div class="alert alert-{{ 'danger' if category == 'error' else ('success' if category == 'success' else 'info') }} py-2 px-3 mb-2" role="alert">{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <form method="post" action="{{ url_for('auth.register') }}" class="auth-form" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if next_target %}<input type="hidden" name="next" value="{{ next_target }}">{% endif %}
+        <div class="form-field">
+          <label for="username">Username</label>
+          <input class="form-control" id="username" name="username" type="text" value="{{ form.username|default('') }}" autocomplete="username" placeholder="e.g. alex_reader" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" required autofocus>
+          <small class="field-hint">3–24 characters. Letters, numbers, and underscores.</small>
+        </div>
+        <div class="form-field">
+          <label for="email">Email</label>
+          <input class="form-control" id="email" name="email" type="email" value="{{ form.email|default('') }}" autocomplete="email" placeholder="you@example.com" maxlength="254" required>
+        </div>
+        <div class="form-row-two">
+          <div class="form-field">
+            <label for="password">Password</label>
+            <input class="form-control" id="password" name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8" required>
+          </div>
+          <div class="form-field">
+            <label for="confirm_password">Confirm password</label>
+            <input class="form-control" id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" placeholder="Repeat password" minlength="8" required>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-lg w-100 auth-submit" type="submit">
+          Create account <i class="bi bi-arrow-right"></i>
+        </button>
+      </form>
+
+      <p class="auth-switch">Already have an account? <a href="{{ url_for('auth.login', next=next_target) if next_target else url_for('auth.login') }}">Sign in</a></p>
+    </div>
+
+    <p class="auth-footnote"><i class="bi bi-lock"></i> Your password is hashed and your documents are never shared between accounts.</p>
+  </section>
+</div>
+{% endblock %}

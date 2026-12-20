@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} · {{ title }} · Nira{% endblock %}
+{% block body_class %}error-body{% endblock %}
+
+{% block content %}
+<main class="error-shell">
+  <div class="error-top">
+    <a class="brand" href="{{ url_for('auth.index') }}">
+      <img class="brand-logo" src="{{ url_for('static', filename='favicon.svg') }}" alt="">
+      <span class="brand-name">Nira</span>
+    </a>
+    <button type="button" class="icon-btn" data-theme-toggle title="Toggle light or dark theme" aria-label="Toggle light or dark theme">
+      <i class="bi bi-sun-fill theme-icon-light"></i><i class="bi bi-moon-stars-fill theme-icon-dark"></i>
+    </button>
+  </div>
+  <section class="error-card">
+    <span class="error-code">{{ code }}</span>
+    <h1>{{ title }}</h1>
+    <p>{{ message }}</p>
+    <div class="error-actions">
+      {% if current_user.is_authenticated %}
+        <a class="btn btn-primary" href="{{ url_for('chat.chat_page') }}"><i class="bi bi-chat-dots"></i> Back to chat</a>
+        <a class="btn btn-soft" href="{{ url_for('auth.dashboard') }}">Dashboard</a>
+      {% else %}
+        <a class="btn btn-primary" href="{{ url_for('auth.login') }}"><i class="bi bi-box-arrow-in-right"></i> Sign in</a>
+      {% endif %}
+    </div>
+  </section>
+</main>
+{% endblock %}
